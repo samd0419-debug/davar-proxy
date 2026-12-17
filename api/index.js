@@ -88,7 +88,7 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Vercel에 GROQ_API_KEY가 설정되지 않았습니다." });
     }
 
-    const models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+    const models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
     let lastStatus = 500;
     let lastError = "분석 실패";
     let usedModel = "";
