@@ -6,7 +6,7 @@ export default async function handler(req, res) {
 
   if (req.method === "OPTIONS") return res.status(200).end();
 
-  // 1. 음성 중계 (GET)
+  // 1. 음성 중계 (GET · 기존 TTS 그대로 유지)
   if (req.method === "GET") {
     const lang = req.query.lang || "ko";
     const q = (req.query.q || "").trim();
@@ -78,50 +78,66 @@ export default async function handler(req, res) {
     return res.status(502).send("TTS Error");
   }
 
-  // 2. Gemini API 중계 (POST · 미국 서버 고정)
+  // 2. Groq 무료 API 중계 (POST · 초고속 JSON 응답)
   if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
 
   try {
     const { prompt } = req.body || {};
     if (!prompt) return res.status(400).json({ error: "프롬프트가 비어 있습니다." });
-    if (!process.env.GEMINI_API_KEY) {
-      return res.status(500).json({ error: "Vercel에 GEMINI_API_KEY가 설정되지 않았습니다." });
+    if (!process.env.GROQ_API_KEY) {
+      return res.status(500).json({ error: "Vercel에 GROQ_API_KEY가 설정되지 않았습니다." });
     }
 
-    const models = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
+    const models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
     let lastStatus = 500;
-    let lastData = "";
+    let lastError = "분석 실패";
     let usedModel = "";
 
     for (const model of models) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
       try {
-        const r = await fetch(url, {
+        const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(25000),
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
+          },
+          signal: AbortSignal.timeout(15000),
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              maxOutputTokens: 1200,
-              temperature: 0.3,
-            },
+            model,
+            messages: [
+              { role: "system", content: "You are a biblical Hebrew scholar and reformed theologian. Always respond in Korean using valid JSON only." },
+              { role: "user", content: prompt },
+            ],
+            response_format: { type: "json_object" },
+            temperature: 0.3,
+            max_tokens: 1200,
           }),
         });
+
         lastStatus = r.status;
-        lastData = await r.text();
         usedModel = model;
-        if (r.ok) break;
+
+        if (r.ok) {
+          const d = await r.json();
+          const text = d.choices?.[0]?.message?.content || "{}";
+          res.setHeader("Content-Type", "application/json");
+          res.setHeader("X-Used-Model", usedModel);
+          // 기존 index.html이 그대로 읽을 수 있도록 호환 형식으로 반환
+          return res.status(200).json({
+            candidates: [{ content: { parts: [{ text }] } }],
+          });
+        } else {
+          lastError = await r.text();
+        }
       } catch {
         lastStatus = 504;
-        lastData = JSON.stringify({ error: `${model} 응답 시간 초과 (25초)` });
+        lastError = JSON.stringify({ error: `${model} 응답 시간 초과 (15초)` });
       }
     }
 
     res.setHeader("Content-Type", "application/json");
     res.setHeader("X-Used-Model", usedModel);
-    return res.status(lastStatus).send(lastData);
+    return res.status(lastStatus).send(lastError);
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
