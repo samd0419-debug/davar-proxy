@@ -88,7 +88,7 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Vercel에 GEMINI_API_KEY가 설정되지 않았습니다." });
     }
 
-    const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    const models = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
     let lastStatus = 500;
     let lastData = "";
 
