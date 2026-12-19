@@ -67,7 +67,7 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Server API key not configured" });
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
     try {
