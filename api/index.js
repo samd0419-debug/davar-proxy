@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 
 const ALLOWED_ORIGIN = "https://samd0419-debug.github.io";
-const PRIMARY_KO_VOICE = "ko-KR-Chirp3-HD-Despina";
+const PRIMARY_KO_VOICE = "ko-KR-Chirp3-HD-Aoede";
 
 const r2 =
   process.env.R2_ENDPOINT &&
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
 
   if (req.method === "OPTIONS") return res.status(200).end();
 
-  // 1. 음성 중계 (GET · R2 캐시 우선 -> Google Cloud TTS Despina / Neural2 / 폴백)
+  // 1. 음성 중계 (GET · R2 캐시 우선 -> Google Cloud TTS Aoede / Neural2 / 폴백)
   if (req.method === "GET") {
     if (referer && !referer.startsWith(ALLOWED_ORIGIN)) {
       return res.status(403).send("Forbidden");
@@ -90,7 +90,7 @@ export default async function handler(req, res) {
     const q = normalizeQ(req.query.q || "");
     if (!q) return res.status(400).send("Missing text");
 
-    // 목소리별 캐시 폴더 분리 (기존 Aoede 파일과 섞이지 않게)
+    // 목소리별 캐시 폴더 분리 (Despina 파일과 섞이지 않게)
     const voiceTag = lang === "ko" ? PRIMARY_KO_VOICE.toLowerCase() : "default";
     const cacheKey = makeAudioKey(lang, voiceTag, q);
 
